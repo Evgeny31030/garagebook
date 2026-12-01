@@ -31,12 +31,12 @@ Requires Python 3.13 and Git.
    .\.venv\Scripts\python.exe manage.py migrate
    ```
 
-5. Start the server:
+5. Start the development server:
 
    ```powershell
    .\.venv\Scripts\python.exe manage.py runserver
    ```
 
-6. Open http://127.0.0.1:8000/.
+6. Open http://127.0.0.1:8000/ in a browser.
 
 Press Ctrl+C in the terminal to stop the server.
