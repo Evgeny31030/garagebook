@@ -2,7 +2,7 @@
 
 GarageBook is a web app for tracking vehicle maintenance and expenses.
 
-Built by Evgeny and Sanya using Python and Django.
+Built by Evgeny and Alexander using Python and Django.
 
 ## Current status
 
