@@ -1,12 +1,12 @@
 # GarageBook
 
-GarageBook is a web app for tracking vehicle maintenance and expenses.
+GarageBook is a web app for tracking vehicles, maintenance, and expenses.
 
-Built by Evgeny and Sanya using Python and Django.
+Built by Evgeny and Alexander using Python and Django.
 
 ## Current status
 
-The Django project is set up. Vehicle and maintenance features are coming next.
+The vehicle feature lets you add a vehicle, see it in your garage, and open its detail page. Maintenance and expense tracking are being developed separately.
 
 ## Run locally
 
@@ -31,12 +31,20 @@ Requires Python 3.13 and Git.
    .\.venv\Scripts\python.exe manage.py migrate
    ```
 
-5. Start the server:
+5. Start the development server:
 
    ```powershell
    .\.venv\Scripts\python.exe manage.py runserver
    ```
 
-6. Open http://127.0.0.1:8000/.
+6. Open http://127.0.0.1:8000/ in a browser.
 
 Press Ctrl+C in the terminal to stop the server.
+
+## Check the vehicle feature
+
+1. On the garage page, select **Add a vehicle**.
+2. Enter a make, model, valid year, and non-negative current mileage. Save the vehicle.
+3. Confirm that its detail page opens and the vehicle appears on the garage page.
+4. Try adding another vehicle with an invalid year or negative mileage. The form should show an error and should not save it.
+5. Stop the server with Ctrl+C, start it again, and confirm that the saved vehicle is still there.
