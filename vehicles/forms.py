@@ -42,7 +42,7 @@ class MaintenanceRecordForm(forms.ModelForm):
             raise ValueError("Invalid maintenance mode")
         self.vehicle = vehicle
         self.mode = mode
-        # Validate the intended status and vehicle in model.clean() during
+        # Validate the intended status and vehicle in model.clean_fields() during
         # ModelForm.is_valid(), before the instance is saved by the view.
         self.instance.status = mode
         if vehicle is not None:

@@ -515,3 +515,138 @@ class PlannedMaintenanceEditingTests(TestCase):
             self.assertEqual(self.client.get(url).status_code, 404)
             self.assertEqual(self.client.post(url, self.valid_edit_data()).status_code, 404)
         self.assertTrue(MaintenanceRecord.objects.filter(pk=completed.pk).exists())
+
+
+class MaintenanceReviewRegressionTests(TestCase):
+    def setUp(self):
+        self.car = Vehicle.objects.create(
+            make="Audi", model="RS7", year=2023, current_mileage=52000
+        )
+        self.other = Vehicle.objects.create(
+            make="BMW", model="330i", year=2020, current_mileage=90000
+        )
+        self.detail_url = reverse("vehicle_detail", args=[self.car.pk])
+        self.edit_url = reverse("vehicle_edit", args=[self.car.pk])
+        self.completed_data = {
+            "kind": "completed", "date": timezone.localdate().isoformat(),
+            "service_type": "Oil change", "mileage": "51000", "cost": "100",
+        }
+
+    def test_blank_completed_fields_have_one_required_error_each(self):
+        response = self.client.post(self.detail_url, {
+            **self.completed_data, "date": "", "mileage": "", "cost": "",
+        })
+        self.assertEqual(response.status_code, 200)
+        form = response.context["completed_form"]
+        for field in ("date", "mileage", "cost"):
+            with self.subTest(field=field):
+                self.assertEqual(len(form.errors[field]), 1)
+                self.assertEqual(form.errors.as_data()[field][0].code, "required")
+        self.assertFalse(MaintenanceRecord.objects.exists())
+
+    def test_invalid_completed_values_have_one_error_each(self):
+        response = self.client.post(self.detail_url, {
+            **self.completed_data, "date": "not-a-date", "mileage": "-1", "cost": "-2",
+        })
+        form = response.context["completed_form"]
+        for field in ("date", "mileage", "cost"):
+            with self.subTest(field=field):
+                self.assertEqual(len(form.errors[field]), 1)
+        self.assertFalse(MaintenanceRecord.objects.exists())
+
+    def test_full_model_validation_still_requires_completed_values(self):
+        record = MaintenanceRecord(vehicle=self.car, service_type="Inspection")
+        with self.assertRaises(ValidationError) as caught:
+            record.full_clean()
+        for field in ("date", "mileage", "cost"):
+            self.assertEqual(len(caught.exception.message_dict[field]), 1)
+
+    def test_invalid_completed_form_is_marked_for_focus(self):
+        response = self.client.post(self.detail_url, {
+            **self.completed_data, "mileage": "54000",
+        })
+        self.assertContains(response, 'id="completed-service-form" tabindex="-1" data-focus-errors')
+        self.assertNotContains(response, 'id="planned-service-form" tabindex="-1" data-focus-errors')
+        self.assertContains(response, 'vehicles/form_errors.js')
+
+    def test_invalid_planned_form_is_open_and_marked_for_focus(self):
+        response = self.client.post(self.detail_url, {
+            "kind": "planned", "plan-service_type": "Inspection",
+            "plan-date": (timezone.localdate() - timedelta(days=1)).isoformat(),
+        })
+        self.assertContains(response, 'id="planned-service-form" tabindex="-1" data-focus-errors')
+        self.assertNotContains(response, 'id="completed-service-form" tabindex="-1" data-focus-errors')
+        self.assertContains(response, '<details class="maintenance-entry-panel" open>')
+        self.assertFalse(MaintenanceRecord.objects.exists())
+
+    def test_normal_get_does_not_request_error_focus(self):
+        response = self.client.get(self.detail_url)
+        self.assertNotContains(response, 'data-focus-errors')
+
+    def test_invalid_plan_edit_and_completion_are_marked_for_focus(self):
+        record = MaintenanceRecord.objects.create(
+            vehicle=self.car, status=MaintenanceRecord.Status.PLANNED,
+            service_type="Inspection",
+        )
+        for route, form_id in (
+            ("maintenance_plan_edit", "edit-plan-form"),
+            ("maintenance_complete", "complete-service-form"),
+        ):
+            with self.subTest(route=route):
+                response = self.client.post(reverse(route, args=[self.car.pk, record.pk]), {})
+                self.assertContains(response, f'id="{form_id}" tabindex="-1" data-focus-errors')
+        record.refresh_from_db()
+        self.assertEqual(record.status, MaintenanceRecord.Status.PLANNED)
+
+    def add_history(self):
+        for car, mileage in ((self.car, 51000), (self.car, 49000), (self.other, 89000)):
+            MaintenanceRecord.objects.create(
+                vehicle=car, service_type="Inspection", date=timezone.localdate(),
+                mileage=mileage, cost=Decimal("0"),
+            )
+        MaintenanceRecord.objects.create(
+            vehicle=self.car, status=MaintenanceRecord.Status.PLANNED,
+            service_type="Future service", mileage=80000,
+        )
+
+    def edit_mileage(self, mileage):
+        return self.client.post(self.edit_url, {
+            "make": self.car.make, "model": self.car.model, "year": self.car.year,
+            "current_mileage": mileage,
+        })
+
+    def test_vehicle_mileage_cannot_drop_below_completed_history(self):
+        self.add_history()
+        response = self.edit_mileage(50000)
+        self.assertEqual(response.status_code, 200)
+        errors = response.context["form"].errors["current_mileage"]
+        self.assertEqual(len(errors), 1)
+        self.assertIn("51000 km", errors[0])
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.current_mileage, 52000)
+        self.assertEqual(self.car.maintenance_records.count(), 3)
+
+    def test_vehicle_mileage_can_be_corrected_to_history_boundary(self):
+        self.add_history()
+        self.assertRedirects(self.edit_mileage(51000), self.detail_url)
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.current_mileage, 51000)
+        self.assertRedirects(self.edit_mileage(53000), self.detail_url)
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.current_mileage, 53000)
+
+    def test_vehicle_without_completed_history_can_correct_mileage(self):
+        MaintenanceRecord.objects.create(
+            vehicle=self.car, status=MaintenanceRecord.Status.PLANNED,
+            service_type="Future service", mileage=80000,
+        )
+        self.assertRedirects(self.edit_mileage(0), self.detail_url)
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.current_mileage, 0)
+
+    def test_vehicle_full_clean_checks_completed_history(self):
+        self.add_history()
+        self.car.current_mileage = 50000
+        with self.assertRaises(ValidationError) as caught:
+            self.car.full_clean()
+        self.assertIn("current_mileage", caught.exception.message_dict)

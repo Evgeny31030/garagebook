@@ -72,7 +72,7 @@
         <details class="maintenance-entry-panel" {% if planned_form.errors %}open{% endif %}>
             <summary>Add planned service</summary>
             <p class="muted">Target date must be today or later; target mileage must be at least the current mileage ({{ vehicle.current_mileage }} km). Both fields are optional.</p>
-            <form method="post" class="maintenance-form" novalidate>
+            <form method="post" class="maintenance-form" novalidate id="planned-service-form" tabindex="-1"{% if planned_form.errors %} data-focus-errors{% endif %}>
                 {% csrf_token %}
                 <input type="hidden" name="kind" value="planned">
                 {% if planned_form.non_field_errors %}<div class="form-errors">{{ planned_form.non_field_errors }}</div>{% endif %}
@@ -108,7 +108,7 @@
 
         <h3 class="maintenance-form-heading">Add completed service</h3>
         <p class="muted">Record a service already performed, including before you owned this car.</p>
-        <form method="post" class="maintenance-form" novalidate>
+        <form method="post" class="maintenance-form" novalidate id="completed-service-form" tabindex="-1"{% if completed_form.errors %} data-focus-errors{% endif %}>
             {% csrf_token %}
             <input type="hidden" name="kind" value="completed">
             {% if completed_form.non_field_errors %}<div class="form-errors">{{ completed_form.non_field_errors }}</div>{% endif %}
