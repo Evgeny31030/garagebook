@@ -25,7 +25,7 @@
         </div>
     </div>
 
-    <form class="panel vehicle-form" method="post">
+    <form class="panel vehicle-form" method="post" tabindex="-1"{% if form.errors %} data-focus-errors{% endif %}>
         {% csrf_token %}
 
         {% if form.non_field_errors %}
