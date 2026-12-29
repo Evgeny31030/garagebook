@@ -6,7 +6,7 @@ Built by Evgeny and Alexander using Python and Django.
 
 ## Current status
 
-The vehicle feature lets you add a vehicle, see it in your garage, and open its detail page. Maintenance and expense tracking are being developed separately.
+The vehicle feature lets you add a vehicle, see it in your garage, open its detail page, and edit its details and current mileage. Maintenance and expense tracking are being developed separately.
 
 ## Run locally
 
@@ -46,5 +46,13 @@ Press Ctrl+C in the terminal to stop the server.
 1. On the garage page, select **Add a vehicle**.
 2. Enter a make, model, valid year, and non-negative current mileage. Save the vehicle.
 3. Confirm that its detail page opens and the vehicle appears on the garage page.
-4. Try adding another vehicle with an invalid year or negative mileage. The form should show an error and should not save it.
-5. Stop the server with Ctrl+C, start it again, and confirm that the saved vehicle is still there.
+4. On the detail page, select **Edit vehicle**, change its details or current mileage, and save.
+5. Confirm the new details appear on both the detail page and garage page without creating another vehicle.
+6. Try an invalid year or negative mileage when adding or editing. The form should show an error and leave saved data unchanged.
+7. Stop the server with Ctrl+C, start it again, and confirm that the saved details are still there.
+
+Run the automated tests with:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py test
+```
